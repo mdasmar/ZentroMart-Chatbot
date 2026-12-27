@@ -1,10 +1,7 @@
-from langchain_chroma import Chroma
-from langchain_huggingface.embeddings import HuggingFaceEmbeddings
+from huggingface_hub import snapshot_download
 from langchain_core.documents import Document
 from langchain_text_splitters import MarkdownHeaderTextSplitter
-from pathlib import Path
-
-embed_model="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+from src.embeddings import ROOT, MODEL_DIR, MODEL_FILE, open_store
 
 def split_metadata(text_file):
     parts=text_file.split("---",2)
@@ -27,7 +24,7 @@ def knowledge_doc():
         strip_headers=False,
     )
     docs=[]
-    for file in sorted(Path("kb").glob("*.md")):
+    for file in sorted((ROOT / "kb").glob("*.md")):
         text=file.read_text(encoding="utf-8")
         metadata,markdown=split_metadata(text)
         for sec in splitter.split_text(markdown):
@@ -51,15 +48,8 @@ def knowledge_doc():
 
     return docs
 
-def create_embed():
-    return HuggingFaceEmbeddings(model_name=embed_model)
-
 def chroma_index():
-    embedding=create_embed()
     docs=knowledge_doc()
-    vec_store=Chroma(collection_name="zentromart_kb",
-                     persist_directory="chroma_db",
-                     embedding_function=embedding)
     doc_ids=[]
     for doc in docs:
         doc_id=doc.metadata['doc_id']
@@ -67,7 +57,23 @@ def chroma_index():
 
         doc_ids.append(f"{doc_id}::{sec_id}")
 
-    vec_store.add_documents(documents=docs,ids=doc_ids)
+    if not docs or len(set(doc_ids)) != len(docs):
+        raise ValueError("Expected non-empty KB with unique document and section IDs")
+    snapshot_download(
+        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        revision="e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+        local_dir=MODEL_DIR,
+        allow_patterns=["sentencepiece.bpe.model", MODEL_FILE],
+    )
+    store = open_store(create=True)
+    previous = set(store.get(include=[])["ids"])
+    store.add_documents(documents=docs, ids=doc_ids)
+    stale = previous.difference(doc_ids)
+    if stale:
+        store.delete(ids=list(stale))
+    if set(store.get(include=[])["ids"]) != set(doc_ids):
+        raise RuntimeError("Chroma index verification failed")
+    print(f"Indexed {len(docs)} sections from {len(set(d.metadata['source_file'] for d in docs))} files")
 
 
 if __name__=="__main__":

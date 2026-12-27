@@ -1,8 +1,7 @@
 from pathlib import Path
-import shutil
 import argparse
 from src.voice import STT, TTS
-from src.retreiver import retrieve_context
+from src.retreiver import retrieve_context, respond
 
 
 parser=argparse.ArgumentParser()
@@ -21,10 +20,10 @@ for audio_file in sorted(INPUT_FOLDER.glob("*")):
 
     transcript = STT(str(audio_file))
     chunks = retrieve_context(transcript)
-    reply = TTS(transcript)
+    reply = respond(transcript, context=chunks)["answer"]
 
     reply_audio=OUTPUT_FOLDER/f"{audio_file.stem}_reply.wav"
-    shutil.copy2("sample_reply/reply.wav",reply_audio)
+    reply_audio.write_bytes(TTS(reply))
 
     (OUTPUT_FOLDER/f"{audio_file.stem}_transcript.txt").write_text(transcript, encoding="utf-8")
     (OUTPUT_FOLDER/f"{audio_file.stem}_reply.txt").write_text(reply, encoding="utf-8")

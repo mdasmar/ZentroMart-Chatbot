@@ -1,20 +1,14 @@
-from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
+from streamlit import cache_resource
+from src.embeddings import open_store
 from langchain_core.messages import AIMessage
 from src.agent import agent
 
-thread_id="5"
-
-embedding=HuggingFaceEmbeddings(model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
-
-vecstore = Chroma(
-    collection_name="zentromart_kb",
-    persist_directory="chroma_db",
-    embedding_function=embedding
-)
+@cache_resource(show_spinner=False)
+def get_store():
+    return open_store()
 
 def retrieve_context(question):
-    documents = vecstore.max_marginal_relevance_search(
+    documents = get_store().max_marginal_relevance_search(
         question,
         k=5,
         fetch_k=15,
@@ -50,8 +44,9 @@ def get_final_answer(result):
                 return message.content
     return "I could not generate a response."
 
-def respond(question):
-    context=retrieve_context(question)
+def respond(question, messages=(), *, context=None):
+    if context is None:
+        context = retrieve_context(question)
 
     user_message = f"""
         Customer question:
@@ -64,16 +59,7 @@ def respond(question):
         Use tools when required.
         """
 
-    config = {"configurable":{"thread_id": thread_id}}
-
-    result=agent.invoke({
-            "messages":[
-                {
-                    "role": "user",
-                    "content": user_message,
-                }
-            ]
-        },
-        config=config,
-    )
-    return {"answer": get_final_answer(result)}
+    result = agent.invoke({
+        "messages": [*messages, {"role": "user", "content": user_message}]
+    })
+    return {"answer": get_final_answer(result), "messages": result["messages"]}

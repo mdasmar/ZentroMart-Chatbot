@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: zentromart-chatbot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python build_index.py
+    startCommand: python -m streamlit run run.py --server.address=0.0.0.0 --server.port=$PORT --server.headless=true --server.fileWatcherType=none
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: RAYON_NUM_THREADS
+        value: "1"
+      - key: AZURE_OPENAI_API_KEY
+        sync: false
+      - key: AZURE_OPENAI_ENDPOINT
+        sync: false
+      - key: AZURE_OPENAI_DEPLOYMENT_NAME
+        sync: false
+      - key: GNANI_API_KEY
+        sync: false

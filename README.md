@@ -1,8 +1,8 @@
-# ZentroMart Chatbot
+﻿# ZentroMart Chatbot
 
 [GITHUB repository url](https://github.com/mdasmar/ZentroMart-Chatbot)
 
-ZentroMart Chatbot is a Streamlit customer-support assistant for a synthetic e-commerce dataset. It combines retrieval-augmented generation (RAG), Azure OpenAI, customer CSV data, and  speech input/output.
+ZentroMart Chatbot is a Streamlit customer-support assistant for a synthetic e-commerce dataset. It combines retrieval-augmented generation (RAG), Azure OpenAI, customer CSV data, and speech input/output.
 
 The project is an educational prototype. The order lookup and ticket tools are offline simulations and are not production authentication, payment, or customer-support systems.
 
@@ -15,114 +15,77 @@ The project is an educational prototype. The order lookup and ticket tools are o
 - Supports text chat and microphone-based voice interaction.
 - Includes synthetic customers, orders, products, pincodes, holidays, support logs, and practice/evaluation data.
 
-## How it works
+## Deploy on Render
 
-1. `build_index.py` reads the Markdown files in `kb/`, parses their front matter, splits them by `##` sections, embeds them, and stores them in the `zentromart_kb` Chroma collection under `chroma_db/`.
-2. `src/retreiver.py` retrieves up to five relevant sections using maximal marginal relevance.
-3. `src/agent.py` sends the question, retrieved context, system prompt, conversation state, and available tools to the configured Azure OpenAI model.
-4. The Streamlit UI in `run.py` gives chatbot interface which displays the question/reply.
+1. Push the updated source, `render.yaml`, `kb/`, and `data/` to your Git provider. Leave `.env`, `.venv/`, `embedding_model/`, and `chroma_db/` out of Git.
+2. In the Render dashboard, select **New → Blueprint**, connect the repository, and select the branch containing `render.yaml`.
+3. Enter the following values in Render when prompted. Use the service's **Environment** settings for later changes. No physical `.env` is needed.
 
-## Project structure
+| Variable | Value |
+| --- | --- |
+| `AZURE_OPENAI_API_KEY` | Key for the Azure OpenAI resource |
+| `AZURE_OPENAI_ENDPOINT` | Resource URL such as `https://your-resource.openai.azure.com`. The client appends `/openai/v1/`. |
+| `AZURE_OPENAI_DEPLOYMENT_NAME` | Deployment name of a chat model supporting tool calls |
+| `GNANI_API_KEY` | Gnani key for speech recognition and synthesis. Without it, local chat runs in text mode. |
 
-```text
-ZentroMart_Chatbot/
-├── run.py                    # Streamlit application entry point
-├── build_index.py            # Builds/rebuilds the Chroma knowledge-base index
-├── requirements.txt          # Python dependencies
-├── .env_example              # Environment-variable template
-├── batch_audio.py            # converts audio files to required outputs
-├── data/                     # Synthetic commerce and support data
-├── kb/                       # Policy, FAQ, help, agent-guide, and marketing documents
-├── practice/                 # Practice questions and multi-turn conversations
-├── sample_output/            # Example generated/evaluation JSONL outputs
-├── sample_reply/             # Runtime-generated assistant WAV replies
-├── sample_voice/             # Runtime-generated recorded WAV questions
-├── src/
-│   ├── agent.py              # LangChain/LangGraph agent and memory
-│   ├── llm.py                # Azure OpenAI client configuration
-│   ├── prompt.py             # Safety, privacy, verification, and response rules
-│   ├── retreiver.py          # RAG retrieval and agent invocation
-│   ├── rec_play.py           # Microphone recording and audio playback
-│   └── voice.py              # Gnani STT/TTS integration
-├── tools/
-│   ├── tools.py              # Offline order lookup and ticket creation
-│   └── tickets_created.csv   # Ticket log created by the tool
-└── chroma_db/                # Local generated vector index (ignored by Git)
+4. Confirm the **Free** web service and apply the Blueprint. Check the build log for the indexed section count. The current dataset yields 84 sections from 21 files.
+5. Open the HTTPS service URL. Ask "How long do refunds to the ZentroMart Wallet take?" Then allow microphone access, record a question, and check the transcript, answer and audio player. Press play if your browser blocks autoplay. Verify order lookup and ticket creation with synthetic data only.
+
+For manual deployment choose a Python web service at the repository root. Use Python 3.11.11, set `OPENBLAS_NUM_THREADS=1` and `RAYON_NUM_THREADS=1`, and use `/_stcore/health` for health checks. Render supplies `PORT`. The Blueprint uses these commands.
+
+**Build**
+
+```sh
+pip install -r requirements.txt && python build_index.py
 ```
 
-## Requirements
+**Start**
 
-- Python 3.11 or newer is recommended.
-- Azure OpenAI access and a deployed chat model.
-- Gnani credentials for speech-to-text and text-to-speech features.
-- A working microphone and audio output device for voice mode.
-- Internet access for api calling.
+```sh
+python -m streamlit run run.py --server.address=0.0.0.0 --server.port=$PORT --server.headless=true --server.fileWatcherType=none
+```
 
-## Setup
+### Free instance limits
 
-From the project root:
+- [Render Free](https://render.com/docs/free) can spin down when idle. Expect a cold start. The health endpoint confirms Streamlit is running. Send a question to check retrieval and external APIs.
+- Runtime files are ephemeral. Tickets appended to `tools/tickets_created.csv` disappear on spin-down, restart or redeploy. Use durable external storage if tickets must survive. Chat state belongs to the browser session and resets on reload.
+- The [free plan](https://render.com/docs/blueprint-spec) has 512 MB RAM. Keep recordings short and monitor memory with concurrent sessions or long conversations. The app has no access control and public requests can incur provider charges.
+- The build needs access to PyPI and Hugging Face. If the model download fails, check build logs and retry the deployment. Keep the generated model and index together.
+
+## Local setup
+
+Use Python 3.11. From the project root in PowerShell run
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env_example .env
+if (!(Test-Path .env)) { Copy-Item .env_example .env }
 ```
 
-Set the values in `.env`:
+On Linux use `python3.11 -m venv .venv`, `source .venv/bin/activate` and `pip install -r requirements.txt`. Supply the variables above through the shell or a local `.env`. Existing environment variables take priority.
 
-```dotenv
-GNANI_API_KEY=your_gnani_api_key
-AZURE_OPENAI_API_KEY=your_azure_openai_key
-AZURE_OPENAI_ENDPOINT=https://your-project-name.openai.azure.com
-AZURE_OPENAI_DEPLOYMENT_NAME=your_deployment_name
-```
-
-`.env` and `chroma_db/` are excluded by `.gitignore`.
-
-## Build the knowledge-base index
-
-Run this from the repository root so the Knowledge-base `chroma_db/` from kb/ can be created:
-
-```powershell
+```sh
 python build_index.py
+python -m streamlit run run.py
 ```
 
-## Run the application
+Open the localhost URL printed by Streamlit. Use a microphone on the browser device. Remote microphone capture requires HTTPS.
 
-```powershell
-streamlit run run.py
-```
+## How it works
 
-Open the local URL printed by Streamlit. Type a question in the chat box or select `Voice Assist` to record a question. The current UI plays the generated WAV reply for both typed and spoken questions.
-
-Example questions:
-
-- `How long do refunds to the ZentroMart Wallet take?`
-- `Can I return electronics delivered before 1 August 2026?`
-- `I want a human agent to help with my order.`
-
-For an order-specific question, the assistant requests the order ID and exactly one verification value: the last four registered-phone digits or the six-digit delivery pincode. Order details should only be disclosed after successful verification.
+1. `build_index.py` parses Markdown front matter and sections, downloads a pinned quantized ONNX version of [multilingual MiniLM](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2), and verifies the Chroma section IDs. Rebuild after KB or embedding changes. The new `zentromart_kb_int8` collection is separate from the legacy index. Quantization can change rankings slightly.
+2. `src/embeddings.py` runs CPU inference with SentencePiece and mean pooling. `src/retreiver.py` caches the model and Chroma connection and selects up to five sections with maximal marginal relevance.
+3. `src/agent.py` uses Azure OpenAI and the existing verification and ticket tools. Streamlit keeps each session's message history separate. For an order, supply the ID and either the last four registered phone digits or the six-digit delivery pincode.
+4. `run.py` accepts typed questions and browser recordings. `src/voice.py` uses Gnani STT and TTS with temporary WAV paths unique to each request. Both input modes get spoken replies. Text remains available if synthesis fails.
 
 ## Batch-process customer audio
 
-`batch_audio.py` is a small wrapper around the existing `STT`, `TTS`, and `retrieve_context` functions. Pass the input and output folders in the terminal:
-
-```powershell
-python batch_audio.py .\customer_audio_file --output-dir .\batch_output_file
+```sh
+python batch_audio.py customer_audio_file --output-dir batch_output
 ```
 
-It scans `.wav`, `.mp3`, `.m4a`, `.flac`, `.ogg`, and `.aac` files. For every input from `customer_audio_file/` it saves four files in `batch_output_file/`:
-
-```text
-batch_output_file/
-├── customer_001_transcript.txt
-├── customer_001_reply.txt
-├── customer_001_reply.wav
-└── customer_001_chunks.txt
-```
-
-`*_chunks.txt` contains the retrieved document chunks returned by the existing RAG function.
+Place only Gnani-supported audio files in the input directory. Each file produces a transcript, retrieved chunks, text answer and WAV reply. Use distinct input stems so output names stay unique.
 
 ## Data and knowledge base
 

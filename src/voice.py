@@ -1,19 +1,30 @@
+﻿from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from dotenv import load_dotenv
 from gnani.stt import GnaniSTTClient
 from gnani.tts import GnaniTTSClient
-from src.retreiver import respond
-from dotenv import load_dotenv
+
 load_dotenv()
-thread_id = "1"
-stt = GnaniSTTClient() 
-tts = GnaniTTSClient()
+
+
 def STT(audio_path):
-    heard = stt.transcribe(audio_path, language_code="en-IN")["transcript"]
-    if not heard.strip():
-        reply = "Sorry, I didn't catch that. Could you say it again?"
-    return heard
+    result = GnaniSTTClient().transcribe(str(audio_path), language_code="en-IN")
+    return result["transcript"].strip()
 
-def TTS(heard):
-    reply = respond(heard) 
-    tts.synthesize(reply['answer'], voice="Kaveri", model="timbre-v2.5",language="en-IN", output_file="sample_reply/reply.wav")
-    return reply['answer']
 
+def transcribe_recording(recording):
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "question.wav"
+        path.write_bytes(recording.getvalue())
+        return STT(path)
+
+
+def TTS(answer):
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "reply.wav"
+        GnaniTTSClient().synthesize(
+            answer, voice="Kaveri", model="timbre-v2.5", language="en-IN",
+            output_file=str(path),
+        )
+        return path.read_bytes()

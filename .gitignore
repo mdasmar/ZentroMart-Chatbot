@@ -4,3 +4,8 @@ chroma_db/
 *.mp4
 ZentroMart Chatbot Project Report.pdf
 sample_output/
+.venv/
+__pycache__/
+*.pyc
+embedding_model/
+batch_output/
