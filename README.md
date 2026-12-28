@@ -4,6 +4,8 @@ ZentroMart Chatbot is a Streamlit customer-support assistant for a synthetic e-c
 
 The project is an educational prototype. The order lookup and ticket tools are offline simulations and are not production authentication, payment, or customer-support systems.
 
+[Web app](https://zentromart-chatbot.onrender.com/) 
+
 ## Features
 
 - Answers policy and help questions from the Markdown knowledge base.
