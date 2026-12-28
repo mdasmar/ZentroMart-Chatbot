@@ -13,11 +13,7 @@ The project is an educational prototype. The order lookup and ticket tools are o
 - Supports text chat and microphone-based voice interaction.
 - Includes synthetic customers, orders, products, pincodes, holidays, support logs, and practice/evaluation data.
 
-## Deploy on Render
-
-1. Push the updated source, `render.yaml`, `kb/`, and `data/` to your Git provider. Leave `.env`, `.venv/`, `embedding_model/`, and `chroma_db/` out of Git.
-2. In the Render dashboard, select **New → Blueprint**, connect the repository, and select the branch containing `render.yaml`.
-3. Enter the following values in Render when prompted. Use the service's **Environment** settings for later changes. No physical `.env` is needed.
+## Environment Varibales
 
 | Variable | Value |
 | --- | --- |
@@ -26,29 +22,6 @@ The project is an educational prototype. The order lookup and ticket tools are o
 | `AZURE_OPENAI_DEPLOYMENT_NAME` | Deployment name of a chat model supporting tool calls |
 | `GNANI_API_KEY` | Gnani key for speech recognition and synthesis. Without it, local chat runs in text mode. |
 
-4. Confirm the **Free** web service and apply the Blueprint. Check the build log for the indexed section count. The current dataset yields 84 sections from 21 files.
-5. Open the HTTPS service URL. Ask "How long do refunds to the ZentroMart Wallet take?" Then allow microphone access, record a question, and check the transcript, answer and audio player. Press play if your browser blocks autoplay. Verify order lookup and ticket creation with synthetic data only.
-
-For manual deployment choose a Python web service at the repository root. Use Python 3.11.11, set `OPENBLAS_NUM_THREADS=1` and `RAYON_NUM_THREADS=1`, and use `/_stcore/health` for health checks. Render supplies `PORT`. The Blueprint uses these commands.
-
-**Build**
-
-```sh
-pip install -r requirements.txt && python build_index.py
-```
-
-**Start**
-
-```sh
-python -m streamlit run run.py --server.address=0.0.0.0 --server.port=$PORT --server.headless=true --server.fileWatcherType=none
-```
-
-### Free instance limits
-
-- [Render Free](https://render.com/docs/free) can spin down when idle. Expect a cold start. The health endpoint confirms Streamlit is running. Send a question to check retrieval and external APIs.
-- Runtime files are ephemeral. Tickets appended to `tools/tickets_created.csv` disappear on spin-down, restart or redeploy. Use durable external storage if tickets must survive. Chat state belongs to the browser session and resets on reload.
-- The [free plan](https://render.com/docs/blueprint-spec) has 512 MB RAM. Keep recordings short and monitor memory with concurrent sessions or long conversations. The app has no access control and public requests can incur provider charges.
-- The build needs access to PyPI and Hugging Face. If the model download fails, check build logs and retry the deployment. Keep the generated model and index together.
 
 ## Local setup
 
